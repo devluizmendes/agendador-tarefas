@@ -2,52 +2,41 @@ package com.mendes.agendadortarefas.infrastructure.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.function.Function;
 
 @Service
 public class JwtUtil {
 
-    private final SecretKey secretKey;
+    private final String secretKey = "minha-chave-jwt-super-segura-2026-com-mais-de-32-chars!";
 
-    public JwtUtil() {
-        // Gera uma chave secreta segura para o HS256 na versão 0.11.5
-        this.secretKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
-    }
 
-    // Extrai uma informação específica (claim) do token
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
-    }
-
-    // Extrai todas as claims do token (Sintaxe correta para o JJWT 0.11.5)
-    public Claims extractAllClaims(String token) {
+    // Extrai as claims do token JWT (informações adicionais do token)
+    public Claims extractClaims(String token) {
         return Jwts.parser()
-                .verifyWith(secretKey)
+                .verifyWith(Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8)))
                 .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-    public String extrairEmailDoToken(String token) {
-        return extractClaim(token, Claims::getSubject);
+                .parseSignedClaims(token) // Analisa o token JWT e obtém as claims
+                .getPayload(); // Retorna o corpo das claims
     }
 
-    public Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
+    // Extrai o email do usuário do token JWT
+    public String extrairEmailToken(String token) {
+        // Obtém o assunto (nome de usuário) das claims do token
+        return extractClaims(token).getSubject();
     }
 
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
+    // Verifica se o token JWT está expirado
+    public boolean isTokenExpired(String token) {
+        // Compara a data de expiração do token com a data atual
+        return extractClaims(token).getExpiration().before(new Date());
     }
 
     public boolean validateToken(String token, String username) {
-        final String extractUsername = extrairEmailDoToken(token);
+        final String extractUsername = extrairEmailToken(token);
         return (extractUsername.equals(username) && !isTokenExpired(token));
     }
 }
